@@ -20,24 +20,35 @@
         const token = urlParams.get('token');
 
         if (token) {
-            // 2. Construct the Deep Link for your App 2
-            const appLink = `com.kbhome.app.customer://activate?token=${token}`;
-            
-            // Set the manual button link just in case
-            document.getElementById('manualLink').href = appLink;
-
-            // 3. Attempt to auto-redirect
-            window.location.href = appLink;
-
-            // 4. Fallback: If still on this page after 3 seconds, they likely don't have the app
-            setTimeout(() => {
-                // Check if the user is still on this tab
-                if (!document.hidden) {
-                    // Redirect to Play Store (Replace with your package name)
-                    // window.location.href = "https://play.google.com/store/apps/details?id=com.your.package";
-                    console.log("App not installed or didn't open.");
-                }
-            }, 3000);
+            const packageName = "com.kbhome.app.customer";
+            const scheme = "com.kbhome.app.customer"; // Your scheme from AndroidManifest
+            const host = "activate";
+    
+            // 1. Construct the Android Intent URL
+            // This tells Chrome: "Try to open the app. If you can't, go to the S.browser_fallback_url"
+            const intentUrl = `intent://${host}?token=${token}#Intent;scheme=${scheme};package=${packageName};S.browser_fallback_url=https://play.google.com/store/apps/details?id=${packageName};end`;
+    
+            // 2. Fallback for iOS (standard custom scheme)
+            const iosUrl = `${scheme}://${host}?token=${token}`;
+    
+            // Update the manual button just in case
+            document.getElementById('manualLink').href = intentUrl;
+    
+            // 3. Logic: Detect OS and redirect
+            const isAndroid = /Android/i.test(navigator.userAgent);
+    
+            if (isAndroid) {
+                // Android Chrome handles the 'intent://' fallback natively
+                window.location.href = intentUrl;
+            } else {
+                // iOS logic: Try scheme, then redirect to App Store if still here after 2.5s
+                window.location.href = iosUrl;
+                setTimeout(() => {
+                    if (!document.hidden) {
+                        window.location.href = "https://apps.apple.com/app/idYOUR_IOS_APP_ID"; 
+                    }
+                }, 2500);
+            }
         } else {
             document.body.innerHTML = "<h2>Invalid Link: No Token Found</h2>";
         }

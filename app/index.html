@@ -1,56 +1,68 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Opening App...</title>
+    <title>KB Home Activation</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-        body { font-family: sans-serif; text-align: center; padding: 50px; }
-        .btn { padding: 15px 25px; background: #007bff; color: white; text-decoration: none; border-radius: 5px; display: inline-block; margin-top: 20px; }
+        body { font-family: -apple-system, sans-serif; text-align: center; padding: 40px; background: #fdfdfd; }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #0054a6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
-    <h2>Redirecting to App...</h2>
-    <p>If the app doesn't open automatically, click the button below.</p>
-    
-    <a id="manualLink" class="btn">Open App Manually</a>
+    <h3>Checking for KB Home App...</h3>
+    <div class="spinner"></div>
 
     <script>
-        // 1. Get the token from the current URL (e.g., ?token=STATIC123)
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get('token');
 
         if (token) {
-            const packageName = "com.kbhome.app.customer";
-            const scheme = "com.kbhome.app.customer"; // Your scheme from AndroidManifest
-            const host = "activate";
-    
-            // 1. Construct the Android Intent URL
-            // This tells Chrome: "Try to open the app. If you can't, go to the S.browser_fallback_url"
-            const intentUrl = `intent://${host}?token=${token}#Intent;scheme=${scheme};package=${packageName};S.browser_fallback_url=https://play.google.com/store/apps/details?id=${packageName};end`;
-    
-            // 2. Fallback for iOS (standard custom scheme)
-            const iosUrl = `${scheme}://${host}?token=${token}`;
-    
-            // Update the manual button just in case
-            document.getElementById('manualLink').href = intentUrl;
-    
-            // 3. Logic: Detect OS and redirect
+            // 1. SETTINGS
+            const androidPackage = "com.kbhome.app.customer";
+            const iosProdScheme = "com.kbhome.app.customer";
+            const testFlightUrl = "https://testflight.apple.com/join/YOUR_TESTFLIGHT_ID";
+
+            // 2. THE CLIPBOARD HANDOFF (Works for both Android & iOS Deferred Install)
+            const copyTokenToClipboard = (val) => {
+                const el = document.createElement('textarea');
+                el.value = val;
+                document.body.appendChild(el);
+                el.select();
+                document.execCommand('copy');
+                document.body.removeChild(el);
+            };
+            copyTokenToClipboard(token);
+
             const isAndroid = /Android/i.test(navigator.userAgent);
-    
+            const start = Date.now();
+
             if (isAndroid) {
-                // Android Chrome handles the 'intent://' fallback natively
+                // ANDROID: Try to open app, fallback to Play Store with 'referrer' parameter
+                // The 'referrer' param is a backup way to get the token on Android.
+                const playStoreUrl = `https://play.google.com/store/apps/details?id=${androidPackage}&referrer=${encodeURIComponent(token)}`;
+                const intentUrl = `intent://activate?token=${token}#Intent;scheme=${androidPackage};package=${androidPackage};S.browser_fallback_url=${encodeURIComponent(playStoreUrl)};end`;
                 window.location.href = intentUrl;
             } else {
-                // iOS logic: Try scheme, then redirect to App Store if still here after 2.5s
-                window.location.href = iosUrl;
+                // IOS: Try to open the app first
+                window.location.href = `${iosProdScheme}://activate?token=${token}`;
+
+                // Stop redirect if app is found and page is hidden
+                const checkVisibility = setInterval(() => {
+                    if (document.hidden || document.webkitHidden || Date.now() - start > 3000) {
+                        clearInterval(checkVisibility);
+                    }
+                }, 500);
+
+                // Fallback to TestFlight if app is not installed
                 setTimeout(() => {
-                    if (!document.hidden) {
-                        window.location.href = "https://apps.apple.com/app/idYOUR_IOS_APP_ID"; 
+                    if (!document.hidden && !document.webkitHidden) {
+                        window.location.href = testFlightUrl;
                     }
                 }, 2500);
             }
         } else {
-            document.body.innerHTML = "<h2>Invalid Link: No Token Found</h2>";
+            document.body.innerHTML = "<h2>Missing Activation Token</h2>";
         }
     </script>
 </body>
